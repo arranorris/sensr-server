@@ -1,0 +1,97 @@
+// Prisma schema for SaaS Company Tracker
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String         @map("password_hash")
+  name          String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@map("users")
+}
+
+model Subscription {
+  id          String    @id @default(cuid())
+  userId      String    @map("user_id")
+  name        String
+  apeCodes    String[]  @map("ape_codes")
+  region      String?
+  department  String?
+  city        String?
+  frequency   String    @default("daily") // daily, weekly, manual
+  active      Boolean   @default(true)
+  creditCap   Int       @default(200) @map("credit_cap")
+  lastRunAt   DateTime? @map("last_run_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  runs        Run[]
+  companies   Company[]
+
+  @@index([userId])
+  @@index([active])
+  @@map("subscriptions")
+}
+
+model Company {
+  id             String    @id @default(cuid())
+  subscriptionId String    @map("subscription_id")
+  siren          String
+  siret          String?
+  name           String
+  nafCode        String    @map("naf_code")
+  nafLabel       String?   @map("naf_label")
+  address        String?
+  postalCode     String?   @map("postal_code")
+  city           String?
+  department     String?
+  region         String?
+  creationDate   DateTime  @map("creation_date")
+
+  // Enriched data from Dropcontact
+  email          String?
+  phone          String?
+  website        String?
+  enrichedAt     DateTime? @map("enriched_at")
+  enrichedStatus String?   @map("enriched_status") // success, failed, pending
+
+  detectedAt     DateTime  @default(now()) @map("detected_at")
+
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, siren])
+  @@index([subscriptionId])
+  @@index([siren])
+  @@index([creationDate])
+  @@map("companies")
+}
+
+model Run {
+  id             String    @id @default(cuid())
+  subscriptionId String    @map("subscription_id")
+  startedAt      DateTime  @default(now()) @map("started_at")
+  endedAt        DateTime? @map("ended_at")
+  inseeCount     Int       @default(0) @map("insee_count")
+  enrichedCount  Int       @default(0) @map("enriched_count")
+  status         String    @default("running") // running, completed, failed
+  error          String?
+
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@index([startedAt])
+  @@map("runs")
+}
